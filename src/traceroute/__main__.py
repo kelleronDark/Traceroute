@@ -1,5 +1,7 @@
 import argparse
+import os
 import socket
+import signal
 import sys
 
 from traceroute.constants import (
@@ -17,6 +19,11 @@ from traceroute.validators import (
     validate_timeout,
 )
 from traceroute.whois import WhoisClient
+
+
+def _handle_sigint(signum: int, frame: object) -> None:
+    print(flush=True)
+    os._exit(130)
 
 
 def parse_args() -> argparse.Namespace:
@@ -76,6 +83,7 @@ def _print_hop(result: HopResult, as_num: str | None, show_as: bool) -> None:
 
 
 def main() -> None:
+    signal.signal(signal.SIGINT, _handle_sigint)
     args = parse_args()
 
     try:
@@ -102,9 +110,6 @@ def main() -> None:
         with tracer, whois:
             for result, as_num in whois.enrich(tracer.run()):
                 _print_hop(result, as_num, show_as=args.v)
-
-    except KeyboardInterrupt:
-        sys.exit(130)
 
     except PermissionError:
         print("Ошибка: требуются права суперпользователя (sudo).", file=sys.stderr)
